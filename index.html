@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Kate's Cozy Solitaire — v6 (Save System & Badges)</title>
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+<meta name="theme-color" content="#db2777" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Cozy Solitaire" />
+<style>
+  :root {
+    --pink-50: #fff5f8;
+    --pink-100: #ffe4ee;
+    --pink-200: #ffc9de;
+    --pink-300: #ff9ec4;
+    --pink-500: #ec4899;
+    --pink-600: #db2777;
+    --berry-900: #4a1533;
+    --gold: #d9a043;
+    --cream: #fffdf9;
+    --card-w: clamp(46px, 10.6vw, 90px);
+    --card-h: calc(var(--card-w) * 1.42);
+    --card-gap: clamp(4px, 1.1vw, 12px);
+    --radius: clamp(6px, 1vw, 11px);
+    --table-bg:
+      radial-gradient(circle at 12% 18%, rgba(255,182,213,0.75) 0 18px, transparent 19px),
+      radial-gradient(circle at 86% 24%, rgba(255,204,225,0.8) 0 22px, transparent 23px),
+      radial-gradient(circle at 18% 82%, rgba(244,114,182,0.32) 0 26px, transparent 27px),
+      radial-gradient(circle at 84% 78%, rgba(251,207,232,0.85) 0 20px, transparent 21px),
+      radial-gradient(circle at 20% 20%, #ffe4ee 0%, #fbcfe8 45%, #f5d0fe 100%);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--berry-900);
+    background: var(--table-bg);
+    background-attachment: fixed;
+    overflow-x: hidden;
+  }
+
+  .app { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 10px 8px 34px; }
+
+  .topbar {
+    width: 100%; max-width: 980px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 14px; margin-bottom: 10px; border-radius: 18px;
+    background: rgba(255, 255, 255, 0.78); backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(131, 24, 67, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand-heart {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: linear-gradient(135deg, #f472b6, #ec4899);
+    display: grid; place-items: center; color: #fff; font-size: 17px;
+    box-shadow: 0 4px 10px rgba(236, 72, 153, 0.35);
+  }
+  .brand h1 { margin: 0; font-size: clamp(15px, 2.2vw, 19px); font-weight: 800; letter-spacing: -0.02em; }
+  .brand small { display: block; font-size: 11px; font-weight: 600; color: #9d174d; opacity: 0.85; }
+
+  .stats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .stat-pill {
+    background: rgba(255, 245, 248, 0.94); border: 1px solid #fbcfe8;
+    padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #831843;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+
+  .controls {
+    width: 100%; max-width: 980px;
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px;
+    margin-bottom: 12px;
+  }
+  .btn, .mode-select {
+    border: none; cursor: pointer; padding: 7px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; color: #831843;
+    background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(244, 114, 182, 0.4);
+    box-shadow: 0 3px 10px rgba(131, 24, 67, 0.08);
+    transition: transform 0.12s ease, background 0.15s ease;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn:hover, .mode-select:hover { transform: translateY(-1px); background: #fff; }
+  .btn.primary { background: linear-gradient(135deg, #f472b6, #db2777); color: #fff; border-color: transparent; }
+  .btn.boutique { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #451a03; border-color: transparent; }
+  .btn.info { background: linear-gradient(135deg, #e0e7ff, #c4b5fd); color: #312e81; border-color: transparent; }
+
+  .board { width: 100%; max-width: 980px; position: relative; min-height: 460px; }
+  .row-grid {
+    display: grid; gap: var(--card-gap); justify-content: center; margin-bottom: clamp(10px, 1.8vw, 18px);
+  }
+  .cols-7 { grid-template-columns: repeat(7, var(--card-w)); }
+  .cols-8 { grid-template-columns: repeat(8, var(--card-w)); }
+  .cols-10 { grid-template-columns: repeat(10, clamp(34px, 8.6vw, 82px)); }
+
+  .pile {
+    position: relative; width: var(--card-w); height: var(--card-h);
+    border-radius: var(--radius); background: rgba(255, 255, 255, 0.24);
+    border: 2px dashed rgba(255, 255, 255, 0.72);
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.08);
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255, 255, 255, 0.9); font-size: clamp(16px, 2.5vw, 24px);
+    font-weight: 800;
+  }
+  .cols-10 .pile, .cols-10 .card {
+    width: clamp(34px, 8.6vw, 82px);
+    height: calc(clamp(34px, 8.6vw, 82px) * 1.42);
+  }
+  .pile.tableau-pile { height: auto; min-height: var(--card-h); background: rgba(255, 255, 255, 0.14); }
+  .pile.clickable { cursor: pointer; }
+
+  .card {
+    position: absolute; left: 0; top: 0; width: var(--card-w); height: var(--card-h);
+    border-radius: var(--radius); background: var(--cream);
+    box-shadow: 0 3px 9px rgba(45, 10, 30, 0.24);
+    border: 1.5px solid rgba(255, 255, 255, 0.92);
+    cursor: pointer; overflow: hidden;
+    transition: box-shadow 0.15s ease, transform 0.12s ease;
+  }
+  .card.face-up:hover { box-shadow: 0 6px 16px rgba(45, 10, 30, 0.34); }
+  .card.selected { outline: 3px solid #f59e0b; outline-offset: 1px; box-shadow: 0 0 18px rgba(245, 158, 11, 0.65); z-index: 60 !important; }
+  .card.locked { filter: brightness(0.92); }
+  .card svg.card-art { width: 100%; height: 100%; display: block; }
+
+  .card-index {
+    position: absolute; top: 3px; left: 4px; display: flex; flex-direction: column; align-items: center;
+    line-height: 0.92; font-weight: 800; font-size: clamp(11px, 1.55vw, 15px); z-index: 3; pointer-events: none;
+  }
+  .card-index .suit-mini { font-size: clamp(10px, 1.3vw, 13px); }
+  .card-index-br {
+    position: absolute; bottom: 3px; right: 4px; display: flex; flex-direction: column; align-items: center;
+    line-height: 0.92; font-weight: 800; font-size: clamp(10px, 1.35vw, 13px); transform: rotate(180deg); z-index: 3; pointer-events: none;
+  }
+
+  /* Special layouts */
+  .stage-rel { position: relative; margin: 0 auto; }
+  .clock-wrap { position: relative; width: min(94vw, 560px); height: min(94vw, 560px); margin: 0 auto; }
+  .clock-slot { position: absolute; transform: translate(-50%, -50%); }
+  .clock-lbl {
+    position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+    background: rgba(80,7,36,0.5); padding: 1px 6px; border-radius: 999px;
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(52, 12, 34, 0.56); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 14px; z-index: 10000;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 920px; max-height: 90vh; background: #fff7fa; border-radius: 24px;
+    box-shadow: 0 24px 60px rgba(35, 6, 22, 0.35); border: 2px solid #fbcfe8;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-header {
+    padding: 14px 20px; background: linear-gradient(135deg, #ffe4ee, #f3e8ff);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    border-bottom: 1px solid #fbcfe8;
+  }
+  .modal-header h2 { margin: 0; font-size: 19px; color: #831843; }
+  .modal-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .preview-pill {
+    cursor: pointer; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
+    border: 1.5px solid #d97706; background: #fef3c7; color: #92400e;
+  }
+  .preview-pill.off { background: #f3f4f6; border-color: #d1d5db; color: #4b5563; }
+
+  .tabs { display: flex; gap: 8px; padding: 10px 20px 0; background: #fff7fa; border-bottom: 1px solid #fce7f3; }
+  .tab {
+    border: none; background: transparent; padding: 9px 14px; font-size: 13px; font-weight: 800;
+    color: #9d174d; cursor: pointer; border-bottom: 3px solid transparent;
+  }
+  .tab.active { color: #be185d; border-bottom-color: #ec4899; }
+  .modal-body { padding: 16px 20px 22px; overflow-y: auto; flex: 1; }
+
+  .grid-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 14px; }
+  .item-card {
+    background: #fff; border: 1.5px solid #fbcfe8; border-radius: 18px; padding: 14px;
+    display: flex; flex-direction: column; gap: 9px; box-shadow: 0 4px 14px rgba(131, 24, 67, 0.06);
+  }
+  .item-card.equipped { border-color: #ec4899; box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.22); }
+  .item-card h3 { margin: 0; font-size: 15px; color: #500724; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .item-card p { margin: 0; font-size: 12px; color: #6b213e; line-height: 1.4; }
+  .badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: #fce7f3; color: #be185d; font-weight: 800; }
+  .mini-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .mini-card { position: relative; aspect-ratio: 1 / 1.42; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.16); border: 1px solid rgba(0,0,0,0.08); }
+  .mini-card svg { width: 100%; height: 100%; display: block; }
+  .mini-lbl { position: absolute; top: 2px; left: 3px; font-size: 9px; font-weight: 900; z-index: 2; line-height: 1; }
+  .table-swatch { height: 74px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.9); box-shadow: inset 0 2px 10px rgba(0,0,0,0.14); }
+  .item-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+
+  .rule-card {
+    background: #fff; border: 1.5px solid #fbcfe8; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px;
+  }
+  .rule-card h3 { margin: 0 0 6px; color: #831843; font-size: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .rule-card p { margin: 0 0 6px; font-size: 13px; color: #4a1533; line-height: 1.45; }
+  .rule-card ul { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; color: #6b213e; line-height: 1.45; }
+
+  .challenge-row {
+    background: #fff; border: 1.5px solid #fbcfe8; border-radius: 16px; padding: 12px 14px; margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .challenge-row.done { background: #fdf2f8; border-color: #f472b6; }
+  .progress-bar { height: 8px; background: #fce7f3; border-radius: 999px; overflow: hidden; margin-top: 6px; width: 220px; max-width: 100%; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #f472b6, #db2777); }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: rgba(80, 7, 36, 0.92); color: #fff; padding: 10px 18px; border-radius: 999px;
+    font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: all 0.25s ease; z-index: 12000;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .win-banner { text-align: center; padding: 26px 20px; }
+  .win-banner h2 { font-size: 28px; color: #be185d; margin: 0 0 8px; }
+  .win-banner p { font-size: 14px; color: #6b213e; margin: 0 0 18px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-heart">🌸</div>
+      <div>
+        <h1>Kate's Cozy Solitaire</h1>
+        <small id="activeThemeLabel">Rose Garden • Pink Blossoms</small>
+      </div>
+    </div>
+    <div class="stats">
+      <span class="stat-pill">★ <span id="starCount">0</span> Stars</span>
+      <span class="stat-pill">♥ <span id="winCount">0</span> Wins</span>
+      <span class="stat-pill">Moves: <span id="moveCount">0</span></span>
+      <span class="stat-pill">⏱ <span id="timer">0:00</span></span>
+    </div>
+  </header>
+
+  <div class="controls">
+    <select class="mode-select" id="modeSelect" aria-label="Solitaire Variant">
+      <option value="klondike">Classic Klondike</option>
+      <option value="klondike_relaxed">Klondike (Relaxed)</option>
+      <option value="freecell">FreeCell</option>
+      <option value="yukon">Yukon</option>
+      <option value="golf">Golf</option>
+      <option value="spider1">Spider (1-Suit)</option>
+      <option value="spider2">Spider (2-Suit)</option>
+      <option value="spider4">Spider (4-Suit)</option>
+      <option value="tripeaks">TriPeaks</option>
+      <option value="pyramid">Pyramid</option>
+      <option value="clock">Clock Solitaire</option>
+    </select>
+    <button class="btn primary" id="btnNew">New Deal</button>
+    <button class="btn" id="btnDrawMode">Draw: 1</button>
+    <button class="btn" id="btnUndo">↶ Undo</button>
+    <button class="btn" id="btnHint">✨ Hint</button>
+    <button class="btn" id="btnSound">🔊 Sound</button>
+    <button class="btn info" id="btnRules">ℹ️ Rules & Info</button>
+    <button class="btn" id="btnSaveLoad">💾 Save / Load</button>
+    <button class="btn boutique" id="btnBoutique">🎀 Boutique (14)</button>
+  </div>
+
+  <main class="board" id="board"></main>
+</div>
+
+<!-- Boutique Modal -->
+<div class="modal-backdrop" id="boutiqueModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>🎀 Kate's Boutique</h2>
+      <div class="modal-actions">
+        <button class="preview-pill" id="btnPreviewToggle">Preview Mode: All Decks Unlocked</button>
+        <span class="stat-pill">★ <span id="modalStars">0</span></span>
+        <button class="btn" id="btnCloseBoutique">✕ Close</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="decks">Card Decks (14)</button>
+      <button class="tab" data-tab="tables">Tables (14)</button>
+      <button class="tab" data-tab="challenges">Badges & Challenges</button>
+    </div>
+    <div class="modal-body" id="boutiqueBody"></div>
+  </div>
+</div>
+
+<!-- Rules & Info Modal -->
+<div class="modal-backdrop" id="rulesModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>ℹ️ Solitaire Variants & Rules</h2>
+      <div class="modal-actions">
+        <button class="btn" id="btnCloseRules">✕ Close</button>
+      </div>
+    </div>
+    <div class="modal-body" id="rulesBody"></div>
+  </div>
+</div>
+
+<!-- Save / Load Modal -->
+<div class="modal-backdrop" id="saveModal">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header">
+      <h2>💾 Save & Load Progress</h2>
+      <div class="modal-actions">
+        <button class="btn" id="btnCloseSave">✕ Close</button>
+      </div>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="rule-card" style="margin:0;">
+        <h3><span>Auto-Save</span><span class="badge">Active</span></h3>
+        <p id="autoSaveStatus">Every move, win, badge, and unlock is automatically saved in this browser.</p>
+      </div>
+      <div class="rule-card" style="margin:0;">
+        <h3><span>File Save (.json)</span></h3>
+        <p>Download a backup file to your device, or upload a previous save file to restore.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button class="btn primary" id="btnExportFile">⬇ Download Save File</button>
+          <button class="btn" id="btnImportFile">⬆ Load Save File</button>
+          <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;" />
+        </div>
+      </div>
+      <div class="rule-card" style="margin:0;">
+        <h3><span>Save Code</span></h3>
+        <p>Copy this code to back up or transfer your progress to another device, or paste a code below to load it.</p>
+        <textarea id="saveCodeBox" rows="4" style="width:100%;border-radius:12px;border:1.5px solid #fbcfe8;padding:8px;font-family:monospace;font-size:11px;color:#500724;background:#fff5f8;resize:vertical;"></textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button class="btn primary" id="btnGenCode">Refresh Code</button>
+          <button class="btn" id="btnCopyCode">📋 Copy Code</button>
+          <button class="btn boutique" id="btnLoadCode">↵ Load Code</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Win Modal -->
+<div class="modal-backdrop" id="winModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="win-banner">
+      <h2 id="winTitle">You Won! ✨</h2>
+      <p id="winSummary">Lovely game, Kate! You earned bonus stars.</p>
+      <button class="btn primary" id="btnPlayAgain">Play Another Hand</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUITS = ['H', 'D', 'C', 'S'];
+const SUIT_SYM = { H: '♥', D: '♦', C: '♣', S: '♠' };
+const RANKS = [1,2,3,4,5,6,7,8,9,10,11,12,13];
+const RANK_LABEL = { 1:'A',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K' };
+const isRed = s => s === 'H' || s === 'D';
+
+const DECKS = [
+  { id:'rose', name:'Rose Garden', badge:'Starter', cost:0, tableId:'t_rose', desc:'Lush blooming pink roses, cherry blossoms, golden stamens, and gilded vines.', bg1:'#fff7fa', bg2:'#ffe0ee', frame:'#db2777', foil1:'#f9a8d4', foil2:'#be185d', red:'#be185d', black:'#500724', back1:'#f472b6', back2:'#9d174d', accent:'#fde68a', emblem:'rose' },
+  { id:'alice', name:'Wonderland Tea', badge:'Classic', cost:40, tableId:'t_alice', desc:'Pocket watches, teacup filigree, checkerboards, and crimson roses.', bg1:'#fffdf7', bg2:'#f0e7ff', frame:'#7e22ce', foil1:'#fde047', foil2:'#a855f7', red:'#be123c', black:'#1e1b4b', back1:'#9333ea', back2:'#312e81', accent:'#fda4af', emblem:'watch' },
+  { id:'wizarding', name:'Wizarding World', badge:'Magic', cost:60, tableId:'t_wizarding', desc:'Starlit crests, golden snitches, candlelight, and enchanted quills.', bg1:'#fffbeb', bg2:'#fef3c7', frame:'#92400e', foil1:'#fcd34d', foil2:'#78350f', red:'#991b1b', black:'#1f2937', back1:'#7f1d1d', back2:'#1c1917', accent:'#fbbf24', emblem:'bolt' },
+  { id:'galaxy', name:'Galaxy Far Away', badge:'Sci-Fi', cost:80, tableId:'t_galaxy', desc:'Nebula foil halos, twin suns, saber glints, and starfighter arcs.', bg1:'#f8fafc', bg2:'#e2e8f0', frame:'#334155', foil1:'#38bdf8', foil2:'#0f172a', red:'#e11d48', black:'#0f172a', back1:'#0f172a', back2:'#1e3a8a', accent:'#7dd3fc', emblem:'saber' },
+  { id:'elements', name:'Four Elements', badge:'Animated', cost:90, tableId:'t_elements', desc:'Water waves, earth rings, flame medallions, and air spirals.', bg1:'#fefce8', bg2:'#e0f2fe', frame:'#0284c7', foil1:'#fb923c', foil2:'#0369a1', red:'#c2410c', black:'#0c4a6e', back1:'#0369a1', back2:'#9a3412', accent:'#fde047', emblem:'elements' },
+  { id:'middleearth', name:'Middle-earth', badge:'Fantasy', cost:110, tableId:'t_middleearth', desc:'Elven leaf filigree, white tree crests, and ring-forged gold.', bg1:'#fefce8', bg2:'#ecfdf5', frame:'#166534', foil1:'#facc15', foil2:'#14532d', red:'#9a3412', black:'#14532d', back1:'#14532d', back2:'#064e3b', accent:'#fde68a', emblem:'ring' },
+  { id:'sailor', name:'Starlight Sailor', badge:'Pastel', cost:120, tableId:'t_sailor', desc:'Crescent moons, twinkling stardust, ribbons, and pastel rose-gold.', bg1:'#fff5f8', bg2:'#ede9fe', frame:'#ec4899', foil1:'#fde047', foil2:'#c084fc', red:'#db2777', black:'#4c1d95', back1:'#ec4899', back2:'#6d28d9', accent:'#fef08a', emblem:'moon' },
+  { id:'forest', name:'Enchanted Forest', badge:'Cozy', cost:130, tableId:'t_forest', desc:'Mossy archways, golden antlers, ferns, and glowing lantern spores.', bg1:'#f7fee7', bg2:'#dcfce7', frame:'#15803d', foil1:'#eab308', foil2:'#14532d', red:'#b45309', black:'#14532d', back1:'#166534', back2:'#3f6212', accent:'#fef08a', emblem:'antler' },
+  { id:'tudor', name:'Tudor Court', badge:'Jean Plaidy', cost:150, tableId:'t_tudor', desc:'Velvet burgundy, gilded Tudor roses, pearl collars, and royal seals.', bg1:'#fffaf0', bg2:'#fce7f3', frame:'#881337', foil1:'#f59e0b', foil2:'#881337', red:'#9f1239', black:'#292524', back1:'#881337', back2:'#450a0a', accent:'#fde68a', emblem:'crown' },
+  { id:'spence', name:'Spence Academy', badge:'Libba Bray', cost:160, tableId:'t_spence', desc:'Victorian stained glass, misty vines, occult keys, and glowing runes.', bg1:'#f5f3ff', bg2:'#e4e4e7', frame:'#4c1d95', foil1:'#c4b5fd', foil2:'#312e81', red:'#9d174d', black:'#1e1b4b', back1:'#3b0764', back2:'#1e293b', accent:'#ddd6fe', emblem:'key' },
+  { id:'dungeon', name:'Dungeon Crawler', badge:'LitRPG', cost:170, tableId:'t_dungeon', desc:'Neon HUD corners, boss-floor skulls, loot-box gold, and achievement trim.', bg1:'#fafafa', bg2:'#fee2e2', frame:'#dc2626', foil1:'#facc15', foil2:'#b91c1c', red:'#dc2626', black:'#18181b', back1:'#18181b', back2:'#7f1d1d', accent:'#fde047', emblem:'skull' },
+  { id:'mars', name:'Iron Mars', badge:'Red Rising', cost:180, tableId:'t_mars', desc:'Crimson dust halos, razor-sling arcs, gold aureate rings, and laurel steel.', bg1:'#fff7ed', bg2:'#fee2e2', frame:'#b91c1c', foil1:'#fbbf24', foil2:'#7f1d1d', red:'#b91c1c', black:'#1c1917', back1:'#7f1d1d', back2:'#1c1917', accent:'#fcd34d', emblem:'sling' },
+  { id:'glass', name:'Glass Castle', badge:'Throne of Glass', cost:190, tableId:'t_glass', desc:'Frosted spire filigree, wyvern-gold trim, flame sigils, and obsidian blades.', bg1:'#f0f9ff', bg2:'#e2e8f0', frame:'#0369a1', foil1:'#f59e0b', foil2:'#0f172a', red:'#be123c', black:'#0f172a', back1:'#0c4a6e', back2:'#0f172a', accent:'#bae6fd', emblem:'spire' },
+  { id:'grisha', name:'Grisha Fold', badge:'Grishaverse', cost:200, tableId:'t_grisha', desc:'Shadow-and-sunburst kefta borders, eclipse arcs, and stag antlers.', bg1:'#fafaf9', bg2:'#e5e7eb', frame:'#111827', foil1:'#fbbf24', foil2:'#1f2937', red:'#b45309', black:'#111827', back1:'#111827', back2:'#374151', accent:'#fde047', emblem:'sun' }
+];
+
+const PINK_FLORAL_BG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23f472b6' stop-opacity='.55'/%3E%3Cstop offset='100%25' stop-color='%23fbcfe8' stop-opacity='.1'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform='translate(45,45)'%3E%3Ccircle r='11' cy='-12' fill='%23f9a8d4' opacity='.75'/%3E%3Ccircle r='11' cy='12' fill='%23f9a8d4' opacity='.75'/%3E%3Ccircle r='11' cx='-12' fill='%23f472b6' opacity='.65'/%3E%3Ccircle r='11' cx='12' fill='%23f472b6' opacity='.65'/%3E%3Ccircle r='8' cx='-8' cy='-8' fill='%23fce7f3' opacity='.8'/%3E%3Ccircle r='8' cx='8' cy='8' fill='%23fce7f3' opacity='.8'/%3E%3Ccircle r='5' fill='%23fde047' opacity='.9'/%3E%3C/g%3E%3Cg transform='translate(135,130) scale(1.15)'%3E%3Ccircle r='10' cy='-11' fill='%23f472b6' opacity='.65'/%3E%3Ccircle r='10' cy='11' fill='%23f472b6' opacity='.65'/%3E%3Ccircle r='10' cx='-11' fill='%23f9a8d4' opacity='.8'/%3E%3Ccircle r='10' cx='11' fill='%23f9a8d4' opacity='.8'/%3E%3Ccircle r='4.5' fill='%23fde68a' opacity='.95'/%3E%3C/g%3E%3Cg transform='translate(140,36) scale(.65)'%3E%3Ccircle r='10' cy='-10' fill='%23ec4899' opacity='.35'/%3E%3Ccircle r='10' cy='10' fill='%23ec4899' opacity='.35'/%3E%3Ccircle r='10' cx='-10' fill='%23f9a8d4' opacity='.6'/%3E%3Ccircle r='10' cx='10' fill='%23f9a8d4' opacity='.6'/%3E%3Ccircle r='4' fill='%23fde047'/%3E%3C/g%3E%3Cg transform='translate(38,142) scale(.7)'%3E%3Ccircle r='10' cy='-10' fill='%23f472b6' opacity='.5'/%3E%3Ccircle r='10' cy='10' fill='%23f472b6' opacity='.5'/%3E%3Ccircle r='10' cx='-10' fill='%23fce7f3' opacity='.8'/%3E%3Ccircle r='10' cx='10' fill='%23fce7f3' opacity='.8'/%3E%3Ccircle r='4' fill='%23fde047'/%3E%3C/g%3E%3Cpath d='M78,90 Q90,72 102,90 Q90,108 78,90Z' fill='%2386efac' opacity='.35'/%3E%3Ccircle cx='90' cy='90' r='2.5' fill='%23fde68a' opacity='.8'/%3E%3C/svg%3E"), radial-gradient(circle at 20% 20%, #fff0f6 0%, #fbcfe8 48%, #f5d0fe 100%)`;
+
+const TABLES = [
+  { id:'t_rose', name:'Pink Blossoms', deckId:'rose', cost:0, bg: PINK_FLORAL_BG },
+  { id:'t_alice', name:'Checkerboard Garden', deckId:'alice', cost:30, bg:'repeating-conic-gradient(#fdf2f8 0% 25%, #ede9fe 0% 50%) 0 0 / 56px 56px' },
+  { id:'t_wizarding', name:'Candlelit Hall', deckId:'wizarding', cost:50, bg:'radial-gradient(circle at 50% 20%, #451a03 0%, #2a0a0a 55%, #1c1917 100%)' },
+  { id:'t_galaxy', name:'Nebula Drift', deckId:'galaxy', cost:60, bg:'radial-gradient(circle at 25% 25%, #312e81 0%, #0f172a 55%, #020617 100%)' },
+  { id:'t_elements', name:'Elemental Shrine', deckId:'elements', cost:70, bg:'linear-gradient(135deg, #bae6fd 0%, #fef08a 45%, #fed7aa 100%)' },
+  { id:'t_middleearth', name:'Shire Meadow', deckId:'middleearth', cost:80, bg:'radial-gradient(circle at 30% 20%, #bbf7d0 0%, #15803d 55%, #064e3b 100%)' },
+  { id:'t_sailor', name:'Pastel Moonlit', deckId:'sailor', cost:80, bg:'linear-gradient(145deg, #fbcfe8 0%, #ddd6fe 50%, #bae6fd 100%)' },
+  { id:'t_forest', name:'Moss & Lantern', deckId:'forest', cost:90, bg:'radial-gradient(circle at 50% 15%, #3f6212 0%, #14532d 55%, #052e16 100%)' },
+  { id:'t_tudor', name:'Royal Velvet', deckId:'tudor', cost:100, bg:'radial-gradient(circle at 50% 20%, #9f1239 0%, #4c0519 60%, #1c050a 100%)' },
+  { id:'t_spence', name:'Misty Abbey', deckId:'spence', cost:110, bg:'radial-gradient(circle at 35% 15%, #4c1d95 0%, #1e1b4b 58%, #0f172a 100%)' },
+  { id:'t_dungeon', name:'Boss Floor', deckId:'dungeon', cost:120, bg:'radial-gradient(circle at 50% 20%, #7f1d1d 0%, #18181b 60%, #09090b 100%)' },
+  { id:'t_mars', name:'Crimson Dust', deckId:'mars', cost:130, bg:'radial-gradient(circle at 20% 20%, #dc2626 0%, #7f1d1d 55%, #1c1917 100%)' },
+  { id:'t_glass', name:'Frosted Spire', deckId:'glass', cost:140, bg:'linear-gradient(135deg, #e0f2fe 0%, #7dd3fc 45%, #0c4a6e 100%)' },
+  { id:'t_grisha', name:'The Fold', deckId:'grisha', cost:150, bg:'radial-gradient(circle at 50% 20%, #fef08a 0%, #374151 35%, #030712 100%)' }
+];
+
+const VARIANT_RULES = [
+  { id:'klondike', name:'Classic Klondike', tag:'Classic', goal:'Build all 4 foundations from Ace to King by suit.', rules:['Stack tableau columns in descending order, alternating colors (e.g., red 7 on black 8).','Only a King (or sequence starting with a King) can fill an empty column.','Draw 1 or Draw 3 from the Stock pile. Tap cards to auto-move or select-and-place.'] },
+  { id:'klondike_relaxed', name:'Klondike (Relaxed)', tag:'Cozy', goal:'Same as Classic Klondike, tuned for chill play.', rules:['Unlimited redeals through the Stock pile.','Always draws 1 card at a time and grants bonus auto-moves.','Perfect for admiring the themed decks without stress.'] },
+  { id:'freecell', name:'FreeCell', tag:'Strategy', goal:'Move all 52 face-up cards to the 4 suit foundations (A → K).', rules:['All cards start face-up across 8 columns, with 4 open Free Cells for temporary parking.','Build tableau columns descending with alternating colors.','Any single card can go into an empty Free Cell or empty column.'] },
+  { id:'yukon', name:'Yukon', tag:'Chain Moves', goal:'Build all 4 suit foundations from Ace to King.', rules:['Like Klondike, except there is no Stock pile—all 52 cards are dealt onto the tableau.','You can move ANY face-up card along with everything stacked on top of it, regardless of order, onto a matching opposite-color card one rank higher.','Empty columns accept Kings (and their stacks).'] },
+  { id:'golf', name:'Golf', tag:'Quick', goal:'Clear all 35 cards from the 7 columns onto the Waste pile.', rules:['Tap any exposed (bottom) card that is exactly 1 rank higher or lower than the Waste card (wrap-around A↔K is enabled).','Suit and color do not matter.','Click the Stock to deal a new Waste card when stuck.'] },
+  { id:'spider1', name:'Spider (1-Suit)', tag:'Relaxed', goal:'Build 8 complete descending runs (K → A) to clear them off the board.', rules:['All cards are Spades for approachable, cozy play.','Place any card on a card 1 rank higher. Same-suit descending runs move together.','Click the Stock to deal 10 new cards across the columns.'] },
+  { id:'spider2', name:'Spider (2-Suit)', tag:'Balanced', goal:'Build 8 complete same-suit descending runs (K → A).', rules:['Uses only Spades and Hearts.','You can stack different suits to uncover cards, but only same-suit runs move together and clear.'] },
+  { id:'spider4', name:'Spider (4-Suit)', tag:'Challenge', goal:'Build 8 complete same-suit descending runs (K → A) across all 4 suits.', rules:['Uses all 4 suits (104 cards total).','Only descending sequences of the exact same suit move together and clear automatically once K → A is complete.'] },
+  { id:'tripeaks', name:'TriPeaks', tag:'Arcade', goal:'Clear all three overlapping card peaks onto the Waste pile.', rules:['A card is playable when nothing covers it from the row below.','Tap any uncovered card 1 rank higher or lower than the Waste card (A↔K wraps).','Click the Stock to flip a fresh Waste card.'] },
+  { id:'pyramid', name:'Pyramid', tag:'Puzzle', goal:'Clear the 28-card pyramid by pairing cards that sum to 13.', rules:['A=1, J=11, Q=12, K=13. Tap a King alone to discard it immediately.','Tap two uncovered cards (from the pyramid or Waste top) that add up to 13 to clear both.','Draw from the Stock when no pairs are available.'] },
+  { id:'clock', name:'Clock Solitaire', tag:'Mini-Game', goal:'Flip all 52 cards into their matching clock positions before uncovering the 4th King.', rules:['Positions 1–12 sit around the clock (A=1, J=11, Q=12) and Kings (13) sit in the center.','The current flipped card always goes to its matching clock number, flipping the next face-down card underneath.','Win if all cards are revealed before the 4th King appears!'] }
+];
+
+const CHALLENGES = [
+  { id:'c_win1', title:'First Bloom', desc:'Win 1 game in any variant', goal:1, reward:30, type:'wins' },
+  { id:'c_win5', title:'Boutique Regular', desc:'Win 5 games in any variant', goal:5, reward:80, type:'wins' },
+  { id:'c_win15', title:'Solitaire Aficionado', desc:'Win 15 games in any variant', goal:15, reward:180, type:'wins' },
+  { id:'c_moves', title:'Graceful Hand', desc:'Make 25 foundation/clear moves', goal:25, reward:45, type:'foundMoves' },
+  { id:'c_moves100', title:'Velvet Touch', desc:'Make 100 foundation/clear moves', goal:100, reward:120, type:'foundMoves' },
+  { id:'c_variants3', title:'Variant Explorer', desc:'Win a game in 3 different variants', goal:3, reward:100, type:'variantWinsCount' },
+  { id:'c_variants6', title:'Card Connoisseur', desc:'Win a game in 6 different variants', goal:6, reward:220, type:'variantWinsCount' },
+  { id:'b_klondike', title:'Klondike Classicist', desc:'Win Classic Klondike', goal:1, reward:40, type:'modeWin', mode:'klondike' },
+  { id:'b_klondike_rel', title:'Tea Time Chill', desc:'Win Klondike (Relaxed)', goal:1, reward:30, type:'modeWin', mode:'klondike_relaxed' },
+  { id:'b_freecell', title:'Open Cell Tactician', desc:'Win FreeCell', goal:1, reward:55, type:'modeWin', mode:'freecell' },
+  { id:'b_yukon', title:'Yukon Trailblazer', desc:'Win Yukon', goal:1, reward:55, type:'modeWin', mode:'yukon' },
+  { id:'b_golf', title:'Fairway Sweep', desc:'Win Golf Solitaire', goal:1, reward:40, type:'modeWin', mode:'golf' },
+  { id:'b_spider1', title:'Silk Weaver', desc:'Win Spider (1-Suit)', goal:1, reward:50, type:'modeWin', mode:'spider1' },
+  { id:'b_spider2', title:'Dual Thread', desc:'Win Spider (2-Suit)', goal:1, reward:75, type:'modeWin', mode:'spider2' },
+  { id:'b_spider4', title:'Web Master', desc:'Win Spider (4-Suit)', goal:1, reward:120, type:'modeWin', mode:'spider4' },
+  { id:'b_tripeaks', title:'Summit Seeker', desc:'Win TriPeaks', goal:1, reward:45, type:'modeWin', mode:'tripeaks' },
+  { id:'b_pyramid', title:'Giza Scholar', desc:'Win Pyramid Solitaire', goal:1, reward:50, type:'modeWin', mode:'pyramid' },
+  { id:'b_clock', title:'Midnight Chime', desc:'Win Clock Solitaire', goal:1, reward:60, type:'modeWin', mode:'clock' }
+];
+
+const STORAGE_KEY = 'kates_cozy_solitaire_v6';
+const defaultProfile = {
+  stars: 120, wins: 0, foundMoves: 0, variantWins: [],
+  unlockedDecks: ['rose'], unlockedTables: ['t_rose'], claimedChallenges: [],
+  activeDeck: 'rose', activeTable: 't_rose', previewAllDecks: false, sound: true, drawMode: 1, mode: 'klondike', lastSaved: null
+};
+let profile = loadProfile();
+function loadProfile() {
+  try { return { ...defaultProfile, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') }; }
+  catch { return { ...defaultProfile }; }
+}
+function saveProfile() { try { profile.lastSaved = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); const st = document.getElementById('autoSaveStatus'); if (st) st.textContent = `Auto-saved to browser at ${profile.lastSaved}.`; } catch {} }
+
+let audioCtx = null;
+function playTone(freq=520, dur=0.08, type='sine', g=0.05) {
+  if (!profile.sound) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gn.gain.setValueAtTime(g, audioCtx.currentTime);
+    gn.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(gn); gn.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch {}
+}
+const sfxFlip = () => playTone(480, 0.05, 'triangle', 0.04);
+const sfxPlace = () => playTone(340, 0.06, 'sine', 0.05);
+const sfxFound = () => { playTone(580, 0.08, 'sine', 0.06); setTimeout(() => playTone(780, 0.12, 'triangle', 0.05), 60); };
+const sfxWin = () => [523,659,784,1046].forEach((f,i)=>setTimeout(()=>playTone(f,0.2,'triangle',0.07), i*100));
+
+const getDeck = (id=profile.activeDeck) => DECKS.find(d=>d.id===id)||DECKS[0];
+const getTable = (id=profile.activeTable) => TABLES.find(t=>t.id===id)||TABLES[0];
+function toast(msg) {
+  const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2300);
+}
+function applyTable() {
+  document.documentElement.style.setProperty('--table-bg', getTable().bg);
+  document.getElementById('activeThemeLabel').textContent = `${getDeck().name} • ${getTable().name}`;
+}
+
+/* ===========================
+   COLLECTOR'S-EDITION INLINE SVG ENGINE
+   =========================== */
+function svgDefs(d, uid) {
+  return `
+    <defs>
+      <linearGradient id="bg_${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${d.bg1}" />
+        <stop offset="100%" stop-color="${d.bg2}" />
+      </linearGradient>
+      <linearGradient id="foil_${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${d.foil1}" />
+        <stop offset="48%" stop-color="${d.accent}" />
+        <stop offset="100%" stop-color="${d.foil2}" />
+      </linearGradient>
+      <radialGradient id="halo_${uid}" cx="50%" cy="48%" r="50%">
+        <stop offset="0%" stop-color="${d.accent}" stop-opacity="0.65" />
+        <stop offset="65%" stop-color="${d.foil1}" stop-opacity="0.18" />
+        <stop offset="100%" stop-color="${d.foil1}" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="back_${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${d.back1}" />
+        <stop offset="100%" stop-color="${d.back2}" />
+      </linearGradient>
+    </defs>`;
+}
+
+function blossom(cx, cy, s, c1, c2) {
+  return `<g transform="translate(${cx},${cy}) scale(${s})">
+    ${[0,72,144,216,288].map(a => `<ellipse cx="0" cy="-7" rx="4.2" ry="6.2" transform="rotate(${a})" fill="${c1}" opacity="0.92"/>`).join('')}
+    ${[36,108,180,252,324].map(a => `<ellipse cx="0" cy="-5" rx="3" ry="4.4" transform="rotate(${a})" fill="${c2}" opacity="0.9"/>`).join('')}
+    <circle r="2.8" fill="#fde047"/>
+    <circle r="1.3" fill="#b45309"/>
+  </g>`;
+}
+
+function renderCornerFiligree(d) {
+  if (d.id === 'rose') {
+    return `${blossom(13,13,0.45,'#f472b6','#fce7f3')}${blossom(87,13,0.45,'#f472b6','#fce7f3')}${blossom(13,129,0.45,'#f472b6','#fce7f3')}${blossom(87,129,0.45,'#f472b6','#fce7f3')}`;
+  }
+  return `
+    <path d="M9 22 Q9 9 22 9 M91 22 Q91 9 78 9 M9 120 Q9 133 22 133 M91 120 Q91 133 78 133" fill="none" stroke="${d.foil1}" stroke-width="1.3"/>
+    <circle cx="10" cy="10" r="2" fill="${d.accent}"/><circle cx="90" cy="10" r="2" fill="${d.accent}"/>
+    <circle cx="10" cy="132" r="2" fill="${d.accent}"/><circle cx="90" cy="132" r="2" fill="${d.accent}"/>`;
+}
+
+function renderCardBackSVG(d) {
+  const uid = 'bk_' + d.id + '_' + Math.random().toString(36).slice(2, 6);
+  let art = '';
+  switch (d.id) {
+    case 'rose':
+      art = `
+        <path d="M18 18 Q50 38 82 18 M18 124 Q50 104 82 124 M18 18 Q36 71 18 124 M82 18 Q64 71 82 124" fill="none" stroke="#86efac" stroke-width="1.3" opacity="0.7"/>
+        ${blossom(50,71,1.75,'#f9a8d4','#fff1f2')}
+        ${blossom(50,33,0.9,'#f472b6','#fce7f3')}
+        ${blossom(50,109,0.9,'#f472b6','#fce7f3')}
+        ${blossom(24,52,0.58,'#fbcfe8','#fff')}
+        ${blossom(76,52,0.58,'#fbcfe8','#fff')}
+        ${blossom(24,90,0.58,'#fbcfe8','#fff')}
+        ${blossom(76,90,0.58,'#fbcfe8','#fff')}
+        ${blossom(16,16,0.5,'#fda4af','#fff')}
+        ${blossom(84,16,0.5,'#fda4af','#fff')}
+        ${blossom(16,126,0.5,'#fda4af','#fff')}
+        ${blossom(84,126,0.5,'#fda4af','#fff')}`;
+      break;
+    case 'alice':
+      art = `
+        <circle cx="50" cy="71" r="29" fill="none" stroke="url(#foil_${uid})" stroke-width="2"/>
+        <circle cx="50" cy="71" r="23" fill="rgba(255,255,255,0.12)" stroke="${d.accent}" stroke-width="1" stroke-dasharray="2 3"/>
+        <rect x="44" y="34" width="12" height="6" rx="2" fill="url(#foil_${uid})"/>
+        <path d="M50 71 L50 53 M50 71 L63 77" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="50" cy="71" r="3.5" fill="#fda4af"/>
+        <path d="M22 24 L30 24 L26 16 Z M78 24 L70 24 L74 16 Z M22 118 L30 118 L26 126 Z M78 118 L70 118 L74 126 Z" fill="${d.accent}" opacity="0.85"/>`;
+      break;
+    case 'wizarding':
+      art = `
+        <path d="M50 22 L76 42 L70 86 L50 118 L30 86 L24 42 Z" fill="rgba(0,0,0,0.22)" stroke="url(#foil_${uid})" stroke-width="2"/>
+        <polygon points="55,44 37,74 49,74 44,102 64,67 51,67" fill="url(#foil_${uid})"/>
+        <circle cx="50" cy="28" r="2.2" fill="#fde047"/><circle cx="20" cy="71" r="2" fill="#fde047"/><circle cx="80" cy="71" r="2" fill="#fde047"/>
+        <path d="M22 30 Q35 20 50 20 Q65 20 78 30 M22 112 Q35 122 50 122 Q65 122 78 112" fill="none" stroke="${d.accent}" stroke-width="1" stroke-dasharray="2 2"/>`;
+      break;
+    case 'galaxy':
+      art = `
+        <circle cx="50" cy="71" r="28" fill="none" stroke="${d.accent}" stroke-width="1.3" stroke-dasharray="5 3"/>
+        <ellipse cx="50" cy="71" rx="34" ry="11" transform="rotate(-24 50 71)" fill="none" stroke="url(#foil_${uid})" stroke-width="1.8"/>
+        <line x1="26" y1="95" x2="74" y2="47" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="26" y1="47" x2="74" y2="95" stroke="#e11d48" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="50" cy="71" r="6" fill="#fff"/>
+        <circle cx="22" cy="28" r="1.5" fill="#fff"/><circle cx="78" cy="30" r="1.8" fill="#7dd3fc"/><circle cx="20" cy="112" r="1.6" fill="#fff"/><circle cx="80" cy="108" r="1.5" fill="#7dd3fc"/>`;
+      break;
+    case 'elements':
+      art = `
+        <circle cx="50" cy="71" r="28" fill="none" stroke="url(#foil_${uid})" stroke-width="2"/>
+        <path d="M50 43 A28 28 0 0 1 78 71" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M78 71 A28 28 0 0 1 50 99" fill="none" stroke="#fb923c" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M50 99 A28 28 0 0 1 22 71" fill="none" stroke="#4ade80" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M22 71 A28 28 0 0 1 50 43" fill="none" stroke="#fde047" stroke-width="4.5" stroke-linecap="round"/>
+        <circle cx="50" cy="71" r="12" fill="rgba(255,255,255,0.22)" stroke="#fff" stroke-width="1.2"/>`;
+      break;
+    case 'middleearth':
+      art = `
+        <circle cx="50" cy="71" r="27" fill="none" stroke="url(#foil_${uid})" stroke-width="4"/>
+        <circle cx="50" cy="71" r="21" fill="none" stroke="${d.accent}" stroke-width="1" stroke-dasharray="3 2"/>
+        <path d="M50 100 L50 56 M50 76 L35 64 M50 76 L65 64 M50 66 L40 52 M50 66 L60 52" stroke="#ecfdf5" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <circle cx="50" cy="36" r="2.2" fill="#fde68a"/><circle cx="38" cy="40" r="1.6" fill="#fde68a"/><circle cx="62" cy="40" r="1.6" fill="#fde68a"/>`;
+      break;
+    case 'sailor':
+      art = `
+        <circle cx="50" cy="71" r="29" fill="rgba(255,255,255,0.12)" stroke="${d.accent}" stroke-width="1.4" stroke-dasharray="2 3"/>
+        <path d="M57 44 A25 25 0 1 0 57 98 A18 18 0 1 1 57 44 Z" fill="url(#foil_${uid})"/>
+        <polygon points="56,64 58,69 63,69 59,72 61,77 56,74 51,77 53,72 49,69 54,69" fill="#fff"/>
+        <circle cx="24" cy="32" r="2" fill="#fef08a"/><circle cx="76" cy="112" r="2.2" fill="#fef08a"/><circle cx="76" cy="34" r="1.5" fill="#fff"/>`;
+      break;
+    case 'forest':
+      art = `
+        <path d="M22 110 L22 52 A28 28 0 0 1 78 52 L78 110 Z" fill="rgba(0,0,0,0.18)" stroke="url(#foil_${uid})" stroke-width="1.8"/>
+        <path d="M50 96 L50 74 M50 74 L33 56 M39 62 L29 50 M50 74 L67 56 M61 62 L71 50" stroke="#fef08a" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+        <circle cx="50" cy="44" r="4.5" fill="#fde047"/><circle cx="30" cy="96" r="2.2" fill="#bef264"/><circle cx="70" cy="96" r="2.2" fill="#bef264"/>`;
+      break;
+    case 'tudor':
+      art = `
+        <path d="M26 98 L31 62 L43 76 L50 48 L57 76 L69 62 L74 98 Z" fill="url(#foil_${uid})" stroke="#450a0a" stroke-width="1.2"/>
+        <circle cx="50" cy="84" r="7" fill="#be123c" stroke="#fde68a" stroke-width="1.4"/>
+        <circle cx="31" cy="58" r="2.5" fill="#fef08a"/><circle cx="50" cy="44" r="3" fill="#fef08a"/><circle cx="69" cy="58" r="2.5" fill="#fef08a"/>
+        <path d="M20 20 Q50 32 80 20 M20 122 Q50 110 80 122" fill="none" stroke="${d.accent}" stroke-width="1.2"/>`;
+      break;
+    case 'spence':
+      art = `
+        <path d="M26 116 L26 48 A24 24 0 0 1 74 48 L74 116 Z" fill="rgba(255,255,255,0.08)" stroke="url(#foil_${uid})" stroke-width="1.8"/>
+        <circle cx="50" cy="56" r="11" fill="none" stroke="${d.accent}" stroke-width="2.5"/>
+        <line x1="50" y1="67" x2="50" y2="104" stroke="${d.accent}" stroke-width="2.8"/>
+        <line x1="50" y1="88" x2="60" y2="88" stroke="${d.accent}" stroke-width="2.5"/><line x1="50" y1="96" x2="58" y2="96" stroke="${d.accent}" stroke-width="2.5"/>`;
+      break;
+    case 'dungeon':
+      art = `
+        <polygon points="50,18 82,36 82,106 50,124 18,106 18,36" fill="rgba(0,0,0,0.28)" stroke="url(#foil_${uid})" stroke-width="2"/>
+        <circle cx="50" cy="64" r="16" fill="#fef2f2"/>
+        <rect x="42" y="75" width="16" height="10" rx="2" fill="#fef2f2"/>
+        <circle cx="44" cy="63" r="3.6" fill="#dc2626"/><circle cx="56" cy="63" r="3.6" fill="#dc2626"/>
+        <rect x="46" y="78" width="2" height="5" fill="#18181b"/><rect x="52" y="78" width="2" height="5" fill="#18181b"/>`;
+      break;
+    case 'mars':
+      art = `
+        <circle cx="50" cy="71" r="28" fill="none" stroke="url(#foil_${uid})" stroke-width="2"/>
+        <path d="M30 98 C30 56 54 38 72 48" fill="none" stroke="#fcd34d" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="26" y1="98" x2="40" y2="108" stroke="#fef2f2" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="50" cy="71" r="10" fill="none" stroke="#f87171" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+      break;
+    case 'glass':
+      art = `
+        <polygon points="50,16 74,71 50,126 26,71" fill="rgba(255,255,255,0.14)" stroke="url(#foil_${uid})" stroke-width="1.8"/>
+        <polygon points="50,28 62,71 50,114 38,71" fill="rgba(186,230,253,0.22)" stroke="#e0f2fe" stroke-width="1.2"/>
+        <line x1="50" y1="16" x2="50" y2="126" stroke="#fde68a" stroke-width="1" opacity="0.8"/>`;
+      break;
+    case 'grisha':
+      art = `
+        <circle cx="50" cy="71" r="14" fill="url(#foil_${uid})"/>
+        ${[0,30,60,90,120,150,180,210,240,270,300,330].map(a => `<line x1="50" y1="71" x2="${50 + Math.cos(a*Math.PI/180)*30}" y2="${71 + Math.sin(a*Math.PI/180)*30}" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>`).join('')}
+        <circle cx="54" cy="68" r="10" fill="#111827" opacity="0.85"/>`;
+      break;
+    default:
+      art = `<circle cx="50" cy="71" r="18" fill="url(#foil_${uid})"/>`;
+  }
+  return `<svg class="card-art" viewBox="0 0 100 142" xmlns="http://www.w3.org/2000/svg">
+    ${svgDefs(d, uid)}
+    <rect width="100" height="142" rx="9" fill="url(#back_${uid})" />
+    <rect x="4" y="4" width="92" height="134" rx="6.5" fill="none" stroke="url(#foil_${uid})" stroke-width="2" />
+    <rect x="8" y="8" width="84" height="126" rx="4.5" fill="none" stroke="${d.accent}" stroke-width="0.75" stroke-dasharray="3 2" opacity="0.82" />
+    <circle cx="50" cy="71" r="36" fill="url(#halo_${uid})" />
+    ${art}
+  </svg>`;
+}
+
+function emblemPath(type, color) {
+  switch (type) {
+    case 'rose': return `${blossom(50,69,1.75,'#ec4899','#fce7f3')}<path d="M50 86 L50 102 M44 94 L50 88 L56 94" stroke="#15803d" stroke-width="2.4" fill="none"/>`;
+    case 'watch': return `<circle cx="50" cy="73" r="16" fill="none" stroke="${color}" stroke-width="3"/><rect x="46" y="51" width="8" height="5" rx="1" fill="${color}"/><path d="M50 73 L50 63 M50 73 L59 77" stroke="${color}" stroke-width="2.5" stroke-linecap="round"/>`;
+    case 'bolt': return `<polygon points="54,48 39,74 50,74 46,96 63,67 51,67" fill="${color}" />`;
+    case 'saber': return `<line x1="34" y1="90" x2="66" y2="52" stroke="${color}" stroke-width="4" stroke-linecap="round"/><line x1="31" y1="94" x2="38" y2="85" stroke="#334155" stroke-width="5" stroke-linecap="round"/>`;
+    case 'elements': return `<circle cx="50" cy="72" r="16" fill="none" stroke="${color}" stroke-width="2.5"/><path d="M50 56 A16 16 0 0 1 66 72 M50 88 A16 16 0 0 1 34 72" stroke="#0284c7" stroke-width="3" fill="none"/>`;
+    case 'ring': return `<circle cx="50" cy="72" r="16" fill="none" stroke="${color}" stroke-width="5"/><circle cx="50" cy="72" r="16" fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="4 3"/>`;
+    case 'moon': return `<path d="M55 54 A18 18 0 1 0 55 90 A13 13 0 1 1 55 54 Z" fill="${color}"/>`;
+    case 'antler': return `<path d="M50 88 L50 74 M50 74 L38 58 M42 63 L34 55 M50 74 L62 58 M58 63 L66 55" stroke="${color}" stroke-width="2.8" stroke-linecap="round" fill="none"/>`;
+    case 'crown': return `<path d="M32 82 L36 60 L45 70 L50 54 L55 70 L64 60 L68 82 Z" fill="${color}"/>`;
+    case 'key': return `<circle cx="50" cy="59" r="9" fill="none" stroke="${color}" stroke-width="3"/><line x1="50" y1="68" x2="50" y2="94" stroke="${color}" stroke-width="3"/><line x1="50" y1="84" x2="58" y2="84" stroke="${color}" stroke-width="3"/><line x1="50" y1="90" x2="56" y2="90" stroke="${color}" stroke-width="3"/>`;
+    case 'skull': return `<circle cx="50" cy="67" r="14" fill="${color}"/><rect x="43" y="77" width="14" height="9" rx="2" fill="${color}"/><circle cx="44" cy="66" r="3" fill="#fff"/><circle cx="56" cy="66" r="3" fill="#fff"/>`;
+    case 'sling': return `<path d="M36 88 C36 62 52 50 66 56" stroke="${color}" stroke-width="4" fill="none" stroke-linecap="round"/><line x1="36" y1="88" x2="46" y2="94" stroke="#1c1917" stroke-width="4"/>`;
+    case 'spire': return `<polygon points="50,48 60,72 56,94 44,94 40,72" fill="${color}"/><polygon points="50,56 55,72 50,86 45,72" fill="#fff" opacity="0.3"/>`;
+    case 'sun': return `<circle cx="50" cy="72" r="10" fill="${color}"/>${[0,45,90,135,180,225,270,315].map(a => `<line x1="50" y1="72" x2="${50 + Math.cos(a*Math.PI/180)*20}" y2="${72 + Math.sin(a*Math.PI/180)*20}" stroke="${color}" stroke-width="2.4"/>`).join('')}`;
+    default: return `<circle cx="50" cy="72" r="14" fill="${color}"/>`;
+  }
+}
+
+function renderCardFaceSVG(d, card) {
+  const uid = `fc_${d.id}_${card.s}_${card.r}_${Math.random().toString(36).slice(2, 6)}`;
+  const ink = isRed(card.s) ? d.red : d.black;
+  const isFace = card.r >= 11;
+  const isAce = card.r === 1;
+
+  let centerArt = '';
+  if (isAce) {
+    centerArt = `
+      <circle cx="50" cy="71" r="33" fill="url(#halo_${uid})" />
+      <circle cx="50" cy="71" r="27" fill="none" stroke="url(#foil_${uid})" stroke-width="1.8" />
+      <circle cx="50" cy="71" r="22" fill="none" stroke="${d.frame}" stroke-width="0.9" stroke-dasharray="3 2" />
+      ${emblemPath(d.emblem, ink)}
+      <text x="50" y="116" text-anchor="middle" font-size="11" font-weight="800" fill="${ink}" opacity="0.92">${SUIT_SYM[card.s]}</text>`;
+  } else if (isFace) {
+    const crown = card.r === 13
+      ? `<path d="M33 46 L38 32 L45 40 L50 28 L55 40 L62 32 L67 46 Z" fill="url(#foil_${uid})" stroke="${ink}" stroke-width="0.9"/>`
+      : card.r === 12
+        ? `<path d="M35 46 L41 34 L50 41 L59 34 L65 46 Z" fill="url(#foil_${uid})" stroke="${ink}" stroke-width="0.9"/><circle cx="50" cy="32" r="2.8" fill="${d.accent}" stroke="${ink}" stroke-width="0.6"/>`
+        : `<path d="M35 47 Q50 32 65 47 L60 49 Q50 40 40 49 Z" fill="url(#foil_${uid})" stroke="${ink}" stroke-width="0.9"/>`;
+    const roleTag = card.r === 13 ? 'KING' : card.r === 12 ? 'QUEEN' : 'JACK';
+    const roseAccent = d.id === 'rose' ? `${blossom(24,38,0.52,'#f472b6','#fce7f3')}${blossom(76,38,0.52,'#f472b6','#fce7f3')}` : '';
+    centerArt = `
+      <path d="M20 110 L20 49 A30 30 0 0 1 80 49 L80 110 Z" fill="url(#halo_${uid})" stroke="url(#foil_${uid})" stroke-width="1.8"/>
+      <path d="M25 106 L25 51 A25 25 0 0 1 75 51 L75 106 Z" fill="rgba(255,255,255,0.5)" stroke="${d.frame}" stroke-width="0.75" stroke-dasharray="2 2"/>
+      ${roseAccent}
+      ${crown}
+      <circle cx="50" cy="60" r="11.5" fill="#fde6d2" stroke="${ink}" stroke-width="1.2"/>
+      <path d="M39 58 Q40 47 50 47 Q60 47 61 58 Q56 53 50 53 Q44 53 39 58 Z" fill="${ink}" opacity="0.9"/>
+      <circle cx="46" cy="60" r="1.35" fill="${ink}"/><circle cx="54" cy="60" r="1.35" fill="${ink}"/>
+      <path d="M29 100 Q31 74 50 74 Q69 74 71 100 Z" fill="${ink}" opacity="0.94"/>
+      <path d="M39 76 L50 93 L61 76" fill="none" stroke="url(#foil_${uid})" stroke-width="2.4"/>
+      <circle cx="50" cy="84" r="4.4" fill="url(#foil_${uid})" stroke="${d.bg1}" stroke-width="0.8"/>
+      <text x="50" y="108" text-anchor="middle" font-size="6.8" font-weight="900" letter-spacing="1.4" fill="${d.bg1}">${roleTag}</text>`;
+  } else {
+    centerArt = `
+      <circle cx="50" cy="71" r="26" fill="url(#halo_${uid})" opacity="0.6" />
+      ${d.id === 'rose' ? blossom(50,71,1.1,'#fbcfe8','#fff') : ''}
+      <text x="50" y="80" text-anchor="middle" font-size="30" font-weight="800" fill="${ink}" opacity="0.92">${SUIT_SYM[card.s]}</text>
+      <circle cx="50" cy="71" r="21" fill="none" stroke="${d.frame}" stroke-width="0.7" opacity="0.4" stroke-dasharray="2 2"/>`;
+  }
+
+  return `<svg class="card-art" viewBox="0 0 100 142" xmlns="http://www.w3.org/2000/svg">
+    ${svgDefs(d, uid)}
+    <rect width="100" height="142" rx="9" fill="url(#bg_${uid})" />
+    <rect x="3.5" y="3.5" width="93" height="135" rx="6.5" fill="none" stroke="url(#foil_${uid})" stroke-width="2" />
+    <rect x="7.5" y="7.5" width="85" height="127" rx="4.5" fill="none" stroke="${d.frame}" stroke-width="0.7" opacity="0.6" />
+    ${renderCornerFiligree(d)}
+    ${centerArt}
+  </svg>`;
+}
+
+/* Shared Engine State */
+let state = {};
+let history = [];
+let moves = 0, seconds = 0, timerInterval = null, gameWon = false, selected = null;
+let currentBoutiqueTab = 'decks';
+
+function makeDeck(suitsList=SUITS, decks=1) {
+  const arr = [];
+  for (let n=0; n<decks; n++) for (const s of suitsList) for (const r of RANKS) arr.push({ s, r, up:false });
+  for (let i=arr.length-1; i>0; i--) { const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+  return arr;
+}
+function pushHistory() { history.push(JSON.stringify({ state, moves })); if (history.length > 60) history.shift(); }
+function undo() {
+  if (!history.length) return toast('Nothing to undo');
+  const p = JSON.parse(history.pop()); state = p.state; moves = p.moves; selected = null; sfxFlip(); render();
+}
+function formatTime(s) { return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
+function adjRank(a, b) { return Math.abs(a - b) === 1 || (a === 1 && b === 13) || (a === 13 && b === 1); }
+
+function recordWin(bonus=30) {
+  if (gameWon) return;
+  gameWon = true;
+  profile.wins++;
+  if (!profile.variantWins.includes(profile.mode)) profile.variantWins.push(profile.mode);
+  profile.stars += bonus;
+  saveProfile(); sfxWin();
+  document.getElementById('winTitle').textContent = 'You Won! ✨';
+  document.getElementById('winSummary').textContent = `Completed & won in ${moves} moves (${formatTime(seconds)})! Earned ★ ${bonus} stars — check Badges & Challenges for bonus rewards!`;
+  document.getElementById('winModal').classList.add('open');
+}
+
+function newGame() {
+  clearInterval(timerInterval); seconds = 0; moves = 0; history = []; selected = null; gameWon = false;
+  const m = profile.mode;
+  if (m === 'klondike' || m === 'klondike_relaxed') {
+    const d = makeDeck();
+    const tab = Array.from({length:7},()=>[]);
+    for (let c=0;c<7;c++) for (let r=0;r<=c;r++) { const card=d.pop(); card.up=(r===c); tab[c].push(card); }
+    state = { stock:d, waste:[], found:[[],[],[],[]], tab };
+  } else if (m === 'freecell') {
+    const d = makeDeck().map(c=>({...c, up:true}));
+    const tab = Array.from({length:8},()=>[]);
+    d.forEach((c,i)=>tab[i%8].push(c));
+    state = { cells:[null,null,null,null], found:[[],[],[],[]], tab };
+  } else if (m === 'yukon') {
+    const d = makeDeck();
+    const tab = Array.from({length:7},()=>[]);
+    for (let c=0;c<7;c++) for (let r=0;r<=c;r++) { const card=d.pop(); card.up=(r===c); tab[c].push(card); }
+    let i=0; while (d.length) { const card=d.pop(); card.up=true; tab[1 + (i%6)].push(card); i++; }
+    state = { found:[[],[],[],[]], tab };
+  } else if (m === 'golf') {
+    const d = makeDeck().map(c=>({...c, up:true}));
+    const tab = Array.from({length:7},()=>[]);
+    for (let c=0;c<7;c++) for (let r=0;r<5;r++) tab[c].push(d.pop());
+    const waste = [d.pop()];
+    state = { stock:d, waste, tab };
+  } else if (m.startsWith('spider')) {
+    const suits = m==='spider1'?['S','S','S','S']:m==='spider2'?['S','S','H','H']:SUITS;
+    const d = makeDeck(suits, 2);
+    const tab = Array.from({length:10},()=>[]);
+    for (let i=0;i<54;i++) { const card=d.pop(); card.up = i>=44; tab[i%10].push(card); }
+    state = { stock:d, cleared:0, tab };
+  } else if (m === 'tripeaks') {
+    const d = makeDeck();
+    const cards = [];
+    const rows = [
+      [0,3,6],
+      [0,1,3,4,6,7],
+      [0,1,2,3,4,5,6,7,8],
+      [0,1,2,3,4,5,6,7,8,9]
+    ];
+    rows.forEach((cols, r) => cols.forEach(c => {
+      const card = d.pop(); card.up = (r === 3);
+      cards.push({ ...card, r, c, removed:false });
+    }));
+    const waste = [{ ...d.pop(), up:true }];
+    state = { cards, stock:d, waste };
+  } else if (m === 'pyramid') {
+    const d = makeDeck();
+    const rows = [];
+    for (let r=0;r<7;r++) {
+      const row = [];
+      for (let c=0;c<=r;c++) row.push({ ...d.pop(), up:true, removed:false, r, c });
+      rows.push(row);
+    }
+    state = { rows, stock:d, waste:[] };
+  } else if (m === 'clock') {
+    const d = makeDeck();
+    const piles = Array.from({length:13},()=>[]);
+    for (let i=0;i<52;i++) piles[i%13].push({ ...d.pop(), up:false });
+    const active = piles[12].pop(); active.up = true;
+    state = { piles, active, kingsShown: active.r===13?1:0, done:false };
+  }
+  timerInterval = setInterval(()=>{ if(!gameWon){ seconds++; document.getElementById('timer').textContent=formatTime(seconds); } }, 1000);
+  render();
+}
+
+function cardHTML(card, deck) {
+  if (!card.up) return renderCardBackSVG(deck);
+  const col = isRed(card.s) ? deck.red : deck.black;
+  return `<div class="card-index" style="color:${col}"><span>${RANK_LABEL[card.r]}</span><span class="suit-mini">${SUIT_SYM[card.s]}</span></div>
+    ${renderCardFaceSVG(deck, card)}
+    <div class="card-index-br" style="color:${col}"><span>${RANK_LABEL[card.r]}</span></div>`;
+}
+function mkCardEl(card, deck, isSel, onClick, locked=false) {
+  const el = document.createElement('div');
+  el.className = 'card ' + (card.up?'face-up':'face-down') + (isSel?' selected':'') + (locked?' locked':'');
+  el.innerHTML = cardHTML(card, deck);
+  if (onClick) el.addEventListener('click', (e)=>{ e.stopPropagation(); onClick(); });
+  return el;
+}
+
+/* Render Switcher */
+function render() {
+  applyTable();
+  document.getElementById('starCount').textContent = profile.stars;
+  document.getElementById('modalStars').textContent = profile.stars;
+  document.getElementById('winCount').textContent = profile.wins;
+  document.getElementById('moveCount').textContent = moves;
+  document.getElementById('modeSelect').value = profile.mode;
+  document.getElementById('btnDrawMode').style.display = profile.mode==='klondike' ? 'inline-flex' : 'none';
+  document.getElementById('btnDrawMode').textContent = `Draw: ${profile.drawMode}`;
+  document.getElementById('btnSound').textContent = profile.sound ? '🔊 Sound' : '🔇 Muted';
+
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  const deck = getDeck();
+  const m = profile.mode;
+
+  if (m === 'klondike' || m === 'klondike_relaxed') renderKlondike(board, deck);
+  else if (m === 'freecell') renderFreeCell(board, deck);
+  else if (m === 'yukon') renderYukon(board, deck);
+  else if (m === 'golf') renderGolf(board, deck);
+  else if (m.startsWith('spider')) renderSpider(board, deck);
+  else if (m === 'tripeaks') renderTriPeaks(board, deck);
+  else if (m === 'pyramid') renderPyramid(board, deck);
+  else if (m === 'clock') renderClock(board, deck);
+}
+
+/* 1. Klondike & Relaxed */
+function renderKlondike(board, deck) {
+  const top = document.createElement('div'); top.className = 'row-grid cols-7';
+  const stockEl = document.createElement('div'); stockEl.className = 'pile clickable'; stockEl.textContent = state.stock.length?'':'↻';
+  if (state.stock.length) stockEl.appendChild(mkCardEl({s:'H',r:1,up:false}, deck, false));
+  stockEl.onclick = () => {
+    pushHistory();
+    if (state.stock.length) {
+      const cnt = profile.mode==='klondike_relaxed' ? 1 : Math.min(profile.drawMode, state.stock.length);
+      for (let i=0;i<cnt;i++) { const c=state.stock.pop(); c.up=true; state.waste.push(c); }
+    } else while (state.waste.length) { const c=state.waste.pop(); c.up=false; state.stock.push(c); }
+    moves++; sfxFlip(); selected=null; render();
+  };
+  const wasteEl = document.createElement('div'); wasteEl.className = 'pile';
+  state.waste.slice(-3).forEach((c,i,arr) => {
+    const isTop = i===arr.length-1;
+    const el = mkCardEl(c, deck, selected?.type==='waste', isTop ? ()=>handleKlondikeTap({type:'waste'}) : null);
+    el.style.left = `${i*10}px`; el.style.zIndex = i+1;
+    wasteEl.appendChild(el);
+  });
+  const spacer = document.createElement('div'); spacer.style.visibility='hidden';
+  top.append(stockEl, wasteEl, spacer);
+  state.found.forEach((f,fi) => {
+    const el = document.createElement('div'); el.className = 'pile clickable'; el.textContent = f.length?'':['♥','♦','♣','♠'][fi];
+    el.onclick = () => { if (selected) tryMoveKlondike(selected, {type:'found', idx:fi}); };
+    if (f.length) el.appendChild(mkCardEl(f[f.length-1], deck, false, ()=>{ if(selected) tryMoveKlondike(selected,{type:'found',idx:fi}); }));
+    top.appendChild(el);
+  });
+  const tabRow = document.createElement('div'); tabRow.className = 'row-grid cols-7';
+  state.tab.forEach((col,ti) => {
+    const p = document.createElement('div'); p.className = 'pile tableau-pile clickable';
+    p.onclick = () => { if (selected) tryMoveKlondike(selected, {type:'tab', idx:ti}); };
+    let y=0;
+    col.forEach((c,ci) => {
+      const isSel = selected?.type==='tab' && selected.idx===ti && selected.ci===ci;
+      const el = mkCardEl(c, deck, isSel, c.up ? ()=>handleKlondikeTap({type:'tab', idx:ti, ci}) : null);
+      el.style.top = `${y}px`; el.style.zIndex = ci+1; p.appendChild(el);
+      y += c.up ? 23 : 10;
+    });
+    p.style.minHeight = `${Math.max(120, y+105)}px`; tabRow.appendChild(p);
+  });
+  board.append(top, tabRow);
+}
+function handleKlondikeTap(from) {
+  if (selected && !(selected.type===from.type && selected.idx===from.idx && selected.ci===from.ci)) {
+    if (tryMoveKlondike(selected, from.type==='tab'?{type:'tab',idx:from.idx}:from)) return;
+  }
+  const single = from.type==='waste' || from.ci === state.tab[from.idx].length-1;
+  if (single) {
+    for (let f=0;f<4;f++) if (tryMoveKlondike(from, {type:'found', idx:f})) return;
+  }
+  selected = (selected?.type===from.type && selected.idx===from.idx && selected.ci===from.ci) ? null : from;
+  render();
+}
+function tryMoveKlondike(from, to) {
+  const cards = from.type==='waste' ? [state.waste[state.waste.length-1]] : state.tab[from.idx].slice(from.ci);
+  if (!cards.length || !cards[0]) return false;
+  if (to.type==='found') {
+    if (cards.length!==1) return false;
+    const pile = state.found[to.idx];
+    const ok = pile.length===0 ? cards[0].r===1 : (pile[pile.length-1].s===cards[0].s && cards[0].r===pile[pile.length-1].r+1);
+    if (!ok) return false;
+    pushHistory();
+    if (from.type==='waste') state.waste.pop(); else { state.tab[from.idx].splice(from.ci); const p=state.tab[from.idx]; if(p.length) p[p.length-1].up=true; }
+    pile.push(cards[0]); profile.foundMoves++; saveProfile(); moves++; selected=null; sfxFound();
+    if (state.found.every(f=>f.length===13)) recordWin(profile.mode==='klondike_relaxed'?20:30);
+    render(); return true;
+  }
+  if (to.type==='tab') {
+    const dest = state.tab[to.idx];
+    const ok = dest.length===0 ? cards[0].r===13 : (isRed(dest[dest.length-1].s)!==isRed(cards[0].s) && cards[0].r===dest[dest.length-1].r-1);
+    if (!ok) return false;
+    pushHistory();
+    if (from.type==='waste') state.waste.pop(); else { state.tab[from.idx].splice(from.ci); const p=state.tab[from.idx]; if(p.length) p[p.length-1].up=true; }
+    dest.push(...cards); moves++; selected=null; sfxPlace(); render(); return true;
+  }
+  return false;
+}
+
+/* 2. FreeCell */
+function renderFreeCell(board, deck) {
+  const top = document.createElement('div'); top.className = 'row-grid cols-8';
+  state.cells.forEach((c,i) => {
+    const el = document.createElement('div'); el.className = 'pile clickable';
+    el.onclick = () => { if (selected) tryMoveFC(selected, {type:'cell', idx:i}); };
+    if (c) el.appendChild(mkCardEl(c, deck, selected?.type==='cell'&&selected.idx===i, ()=>tapFC({type:'cell', idx:i})));
+    top.appendChild(el);
+  });
+  state.found.forEach((f,fi) => {
+    const el = document.createElement('div'); el.className = 'pile clickable'; el.textContent = f.length?'':['♥','♦','♣','♠'][fi];
+    el.onclick = () => { if (selected) tryMoveFC(selected, {type:'found', idx:fi}); };
+    if (f.length) el.appendChild(mkCardEl(f[f.length-1], deck, false, ()=>{ if(selected) tryMoveFC(selected,{type:'found',idx:fi}); }));
+    top.appendChild(el);
+  });
+  const tabRow = document.createElement('div'); tabRow.className = 'row-grid cols-8';
+  state.tab.forEach((col,ti) => {
+    const p = document.createElement('div'); p.className = 'pile tableau-pile clickable';
+    p.onclick = () => { if (selected) tryMoveFC(selected, {type:'tab', idx:ti}); };
+    col.forEach((c,ci) => {
+      const isTop = ci===col.length-1;
+      const el = mkCardEl(c, deck, selected?.type==='tab'&&selected.idx===ti&&selected.ci===ci, isTop?()=>tapFC({type:'tab',idx:ti,ci}):null);
+      el.style.top = `${ci*22}px`; el.style.zIndex = ci+1; p.appendChild(el);
+    });
+    p.style.minHeight = `${Math.max(120, col.length*22+105)}px`; tabRow.appendChild(p);
+  });
+  board.append(top, tabRow);
+}
+function tapFC(from) {
+  if (selected && !(selected.type===from.type && selected.idx===from.idx)) {
+    if (tryMoveFC(selected, from.type==='tab'?{type:'tab',idx:from.idx}:from)) return;
+  }
+  for (let f=0;f<4;f++) if (tryMoveFC(from, {type:'found', idx:f})) return;
+  selected = (selected?.type===from.type && selected.idx===from.idx) ? null : from; render();
+}
+function tryMoveFC(from, to) {
+  const card = from.type==='cell' ? state.cells[from.idx] : state.tab[from.idx][state.tab[from.idx].length-1];
+  if (!card) return false;
+  const pop = () => { if(from.type==='cell') state.cells[from.idx]=null; else state.tab[from.idx].pop(); };
+  if (to.type==='cell') {
+    if (state.cells[to.idx]) return false;
+    pushHistory(); pop(); state.cells[to.idx]=card; moves++; selected=null; sfxPlace(); render(); return true;
+  }
+  if (to.type==='found') {
+    const f = state.found[to.idx];
+    const ok = f.length===0 ? card.r===1 : (f[f.length-1].s===card.s && card.r===f[f.length-1].r+1);
+    if (!ok) return false;
+    pushHistory(); pop(); f.push(card); profile.foundMoves++; saveProfile(); moves++; selected=null; sfxFound();
+    if (state.found.every(x=>x.length===13)) recordWin(40);
+    render(); return true;
+  }
+  if (to.type==='tab') {
+    const d = state.tab[to.idx];
+    const ok = d.length===0 || (isRed(d[d.length-1].s)!==isRed(card.s) && card.r===d[d.length-1].r-1);
+    if (!ok) return false;
+    pushHistory(); pop(); d.push(card); moves++; selected=null; sfxPlace(); render(); return true;
+  }
+  return false;
+}
+
+/* 3. Yukon */
+function renderYukon(board, deck) {
+  const top = document.createElement('div'); top.className = 'row-grid cols-7';
+  const info = document.createElement('div'); info.style.gridColumn='span 3'; info.style.display='flex'; info.style.alignItems='center';
+  info.innerHTML = `<span class="stat-pill">Yukon • Move any face-up stack</span>`;
+  top.appendChild(info);
+  state.found.forEach((f,fi) => {
+    const el = document.createElement('div'); el.className = 'pile clickable'; el.textContent = f.length?'':['♥','♦','♣','♠'][fi];
+    el.onclick = () => { if (selected) tryMoveKlondike(selected, {type:'found', idx:fi}); };
+    if (f.length) el.appendChild(mkCardEl(f[f.length-1], deck, false, ()=>{ if(selected) tryMoveKlondike(selected,{type:'found',idx:fi}); }));
+    top.appendChild(el);
+  });
+  const tabRow = document.createElement('div'); tabRow.className = 'row-grid cols-7';
+  state.tab.forEach((col,ti) => {
+    const p = document.createElement('div'); p.className = 'pile tableau-pile clickable';
+    p.onclick = () => { if (selected) tryMoveKlondike(selected, {type:'tab', idx:ti}); };
+    let y=0;
+    col.forEach((c,ci) => {
+      const isSel = selected?.type==='tab'&&selected.idx===ti&&selected.ci===ci;
+      const el = mkCardEl(c, deck, isSel, c.up?()=>handleKlondikeTap({type:'tab',idx:ti,ci}):null);
+      el.style.top = `${y}px`; el.style.zIndex = ci+1; p.appendChild(el);
+      y += c.up ? 21 : 10;
+    });
+    p.style.minHeight = `${Math.max(120, y+105)}px`; tabRow.appendChild(p);
+  });
+  board.append(top, tabRow);
+}
+
+/* 4. Golf */
+function renderGolf(board, deck) {
+  const top = document.createElement('div'); top.className = 'row-grid cols-7';
+  const stockEl = document.createElement('div'); stockEl.className = 'pile clickable'; stockEl.textContent = state.stock.length?'':'✕';
+  if (state.stock.length) stockEl.appendChild(mkCardEl({s:'H',r:1,up:false}, deck, false));
+  stockEl.onclick = () => { if(!state.stock.length) return; pushHistory(); const c=state.stock.pop(); c.up=true; state.waste.push(c); moves++; sfxFlip(); render(); };
+  const wasteEl = document.createElement('div'); wasteEl.className = 'pile';
+  const wt = state.waste[state.waste.length-1];
+  if (wt) wasteEl.appendChild(mkCardEl(wt, deck, false));
+  const lbl = document.createElement('div'); lbl.style.gridColumn='span 5'; lbl.style.display='flex'; lbl.style.alignItems='center';
+  lbl.innerHTML = `<span class="stat-pill">Stock: ${state.stock.length} • Tap cards ±1 of Waste</span>`;
+  top.append(stockEl, wasteEl, lbl);
+  const tabRow = document.createElement('div'); tabRow.className = 'row-grid cols-7';
+  state.tab.forEach((col,ti) => {
+    const p = document.createElement('div'); p.className = 'pile tableau-pile';
+    col.forEach((c,ci) => {
+      const isTop = ci===col.length-1;
+      const el = mkCardEl(c, deck, false, isTop ? () => {
+        if (!adjRank(c.r, state.waste[state.waste.length-1].r)) return toast('Needs to be ±1 rank of Waste!');
+        pushHistory(); col.pop(); state.waste.push(c); profile.foundMoves++; saveProfile(); moves++; sfxFound();
+        if (state.tab.every(x=>x.length===0)) recordWin(25);
+        render();
+      } : null, !isTop);
+      el.style.top = `${ci*24}px`; el.style.zIndex = ci+1; p.appendChild(el);
+    });
+    p.style.minHeight = `${Math.max(120, col.length*24+105)}px`; tabRow.appendChild(p);
+  });
+  board.append(top, tabRow);
+}
+
+/* 5. Spider (1 / 2 / 4 Suit) */
+function renderSpider(board, deck) {
+  const top = document.createElement('div'); top.style.display='flex'; top.style.justifyContent='space-between'; top.style.alignItems='center'; top.style.marginBottom='12px';
+  top.innerHTML = `<span class="stat-pill">Cleared Runs: ${state.cleared}/8</span>`;
+  const stockBtn = document.createElement('button'); stockBtn.className='btn primary';
+  stockBtn.textContent = `Deal 10 (${Math.floor(state.stock.length/10)} left)`;
+  stockBtn.onclick = () => {
+    if (state.stock.length<10) return toast('No more deals!');
+    pushHistory();
+    for (let i=0;i<10;i++) { const c=state.stock.pop(); c.up=true; state.tab[i].push(c); checkSpiderRun(i); }
+    moves++; sfxFlip(); render();
+  };
+  top.appendChild(stockBtn);
+  const tabRow = document.createElement('div'); tabRow.className = 'row-grid cols-10';
+  state.tab.forEach((col,ti) => {
+    const p = document.createElement('div'); p.className = 'pile tableau-pile clickable';
+    p.onclick = () => { if (selected) tryMoveSpider(selected, ti); };
+    let y=0;
+    col.forEach((c,ci) => {
+      const isSel = selected?.ti===ti && selected?.ci===ci;
+      const el = mkCardEl(c, deck, isSel, c.up ? ()=>tapSpider(ti,ci) : null);
+      el.style.top = `${y}px`; el.style.zIndex = ci+1; p.appendChild(el);
+      y += c.up ? 19 : 8;
+    });
+    p.style.minHeight = `${Math.max(110, y+95)}px`; tabRow.appendChild(p);
+  });
+  board.append(top, tabRow);
+}
+function isSpiderRunValid(col, ci) {
+  for (let i=ci;i<col.length-1;i++) if (col[i].s!==col[i+1].s || col[i].r!==col[i+1].r+1) return false;
+  return true;
+}
+function tapSpider(ti, ci) {
+  if (selected && selected.ti!==ti) { if (tryMoveSpider(selected, ti)) return; }
+  if (!isSpiderRunValid(state.tab[ti], ci)) return toast('Only same-suit descending runs move together');
+  selected = (selected?.ti===ti && selected.ci===ci) ? null : {ti, ci}; render();
+}
+function tryMoveSpider(from, ti) {
+  const src = state.tab[from.ti], dst = state.tab[ti];
+  const cards = src.slice(from.ci);
+  if (!cards.length || (dst.length && dst[dst.length-1].r !== cards[0].r+1)) return false;
+  pushHistory(); src.splice(from.ci); if(src.length) src[src.length-1].up=true;
+  dst.push(...cards); moves++; selected=null; sfxPlace(); checkSpiderRun(ti); render(); return true;
+}
+function checkSpiderRun(ti) {
+  const col = state.tab[ti];
+  if (col.length<13) return;
+  const tail = col.slice(-13);
+  if (tail[0].r===13 && isSpiderRunValid(tail,0)) {
+    col.splice(-13); if(col.length) col[col.length-1].up=true;
+    state.cleared++; profile.foundMoves++; saveProfile(); sfxFound();
+    if (state.cleared===8) recordWin(50);
+  }
+}
+
+/* 6. TriPeaks */
+function isTriUncovered(card) {
+  if (card.removed) return false;
+  if (card.r === 3) return true;
+  return !state.cards.some(o => !o.removed && o.r === card.r+1 && (o.c === card.c || o.c === card.c+1));
+}
+function renderTriPeaks(board, deck) {
+  const wrap = document.createElement('div'); wrap.className = 'stage-rel';
+  wrap.style.width = 'min(96vw, 760px)'; wrap.style.height = '330px';
+  const cw = Math.min(72, window.innerWidth/11.5);
+  state.cards.forEach(c => {
+    if (c.removed) return;
+    const uncov = isTriUncovered(c); if (uncov && !c.up) c.up = true;
+    const el = mkCardEl(c, deck, false, uncov ? () => {
+      if (!adjRank(c.r, state.waste[state.waste.length-1].r)) return toast('Needs to be ±1 of Waste!');
+      pushHistory(); c.removed=true; state.waste.push({...c}); profile.foundMoves++; saveProfile(); moves++; sfxFound();
+      if (state.cards.every(x=>x.removed)) recordWin(35);
+      render();
+    } : null, !uncov);
+    el.style.width = `${cw}px`; el.style.height = `${cw*1.42}px`;
+    el.style.left = `${(c.c + (3-c.r)*0.5) * (cw*1.04)}px`;
+    el.style.top = `${c.r * (cw*0.66)}px`; el.style.zIndex = c.r+1;
+    wrap.appendChild(el);
+  });
+  const bar = document.createElement('div'); bar.style.display='flex'; bar.style.justifyContent='center'; bar.style.gap='18px'; bar.style.marginTop='16px';
+  const st = document.createElement('div'); st.className='pile clickable'; st.textContent = state.stock.length?'':'✕';
+  if (state.stock.length) st.appendChild(mkCardEl({s:'H',r:1,up:false}, deck, false));
+  st.onclick = () => { if(!state.stock.length) return; pushHistory(); state.waste.push({...state.stock.pop(), up:true}); moves++; sfxFlip(); render(); };
+  const wa = document.createElement('div'); wa.className='pile';
+  wa.appendChild(mkCardEl(state.waste[state.waste.length-1], deck, false));
+  bar.append(st, wa);
+  board.append(wrap, bar);
+}
+
+/* 7. Pyramid */
+function isPyrUncovered(r, c) {
+  if (r === 6) return true;
+  return state.rows[r+1][c].removed && state.rows[r+1][c+1].removed;
+}
+function renderPyramid(board, deck) {
+  const wrap = document.createElement('div'); wrap.className = 'stage-rel';
+  wrap.style.width = 'min(96vw, 600px)'; wrap.style.height = '360px';
+  const cw = Math.min(70, window.innerWidth/9.5);
+  state.rows.forEach((row, r) => row.forEach((c, ci) => {
+    if (c.removed) return;
+    const uncov = isPyrUncovered(r, ci);
+    const isSel = selected?.type==='pyr' && selected.r===r && selected.c===ci;
+    const el = mkCardEl(c, deck, isSel, uncov ? () => tapPyramid({type:'pyr', r, c:ci, card:c}) : null, !uncov);
+    el.style.width = `${cw}px`; el.style.height = `${cw*1.42}px`;
+    el.style.left = `${(300 - ((r+1)*cw*1.04)/2) + ci*cw*1.04}px`;
+    el.style.top = `${r*(cw*0.48)}px`; el.style.zIndex = r+1;
+    wrap.appendChild(el);
+  }));
+  const bar = document.createElement('div'); bar.style.display='flex'; bar.style.justifyContent='center'; bar.style.gap='16px'; bar.style.marginTop='12px';
+  const st = document.createElement('div'); st.className='pile clickable'; st.textContent = state.stock.length?'':'↻';
+  if (state.stock.length) st.appendChild(mkCardEl({s:'H',r:1,up:false}, deck, false));
+  st.onclick = () => {
+    pushHistory();
+    if (state.stock.length) state.waste.push({...state.stock.pop(), up:true});
+    else while (state.waste.length) state.stock.push({...state.waste.pop(), up:false});
+    moves++; selected=null; sfxFlip(); render();
+  };
+  const wa = document.createElement('div'); wa.className='pile';
+  if (state.waste.length) {
+    const wt = state.waste[state.waste.length-1];
+    wa.appendChild(mkCardEl(wt, deck, selected?.type==='waste', ()=>tapPyramid({type:'waste', card:wt})));
+  }
+  bar.append(st, wa);
+  board.append(wrap, bar);
+}
+function tapPyramid(item) {
+  if (item.card.r === 13) {
+    pushHistory();
+    if (item.type==='waste') state.waste.pop(); else state.rows[item.r][item.c].removed=true;
+    profile.foundMoves++; saveProfile(); moves++; selected=null; sfxFound(); checkPyrWin(); render(); return;
+  }
+  if (!selected) { selected = item; render(); return; }
+  if (selected.type===item.type && selected.r===item.r && selected.c===item.c) { selected=null; render(); return; }
+  if (selected.card.r + item.card.r === 13) {
+    pushHistory();
+    [selected, item].forEach(it => { if(it.type==='waste') state.waste.pop(); else state.rows[it.r][it.c].removed=true; });
+    profile.foundMoves++; saveProfile(); moves++; selected=null; sfxFound(); checkPyrWin(); render(); return;
+  }
+  toast('Pairs must add up to 13!'); selected = item; render();
+}
+function checkPyrWin() {
+  if (state.rows.every(row => row.every(c => c.removed))) recordWin(35);
+}
+
+/* 8. Clock Solitaire */
+function renderClock(board, deck) {
+  const wrap = document.createElement('div'); wrap.className = 'clock-wrap';
+  const size = Math.min(window.innerWidth*0.92, 540);
+  const cx = size/2, cy = size/2, rad = size*0.37;
+  for (let i=0;i<13;i++) {
+    const pile = state.piles[i];
+    const slot = document.createElement('div'); slot.className = 'clock-slot';
+    if (i === 12) { slot.style.left = `${cx}px`; slot.style.top = `${cy}px`; }
+    else {
+      const ang = ((i - 2) * 30) * Math.PI/180;
+      slot.style.left = `${cx + Math.cos(ang)*rad}px`;
+      slot.style.top = `${cy + Math.sin(ang)*rad}px`;
+    }
+    const lbl = document.createElement('div'); lbl.className = 'clock-lbl'; lbl.textContent = i===12?'K':(i===0?'A':i+1);
+    const pEl = document.createElement('div'); pEl.className = 'pile'; pEl.style.width='62px'; pEl.style.height='88px';
+    if (pile.length) {
+      const top = pile[pile.length-1];
+      const isTarget = !state.done && state.active && (state.active.r-1 === i);
+      const cEl = mkCardEl(top, deck, isTarget, isTarget ? () => {
+        pushHistory();
+        const next = pile.pop();
+        pile.unshift({ ...state.active, up:true });
+        state.active = { ...next, up:true };
+        if (state.active.r === 13) state.kingsShown++;
+        moves++; sfxFlip();
+        const allUp = state.piles.every(p => p.every(c=>c.up));
+        if (allUp) { state.done=true; recordWin(30); }
+        else if (state.kingsShown >= 4) { state.done=true; toast('4th King revealed — game over! Try New Deal.'); }
+        render();
+      } : null);
+      cEl.style.width='62px'; cEl.style.height='88px'; pEl.appendChild(cEl);
+    }
+    slot.append(lbl, pEl); wrap.appendChild(slot);
+  }
+  const foot = document.createElement('div'); foot.style.textAlign='center'; foot.style.marginTop='10px';
+  foot.innerHTML = state.active ? `<span class="stat-pill">Active Card: <b>${RANK_LABEL[state.active.r]}${SUIT_SYM[state.active.s]}</b> — Tap the glowing <b>${state.active.r===13?'K':(state.active.r===1?'A':state.active.r)}</b> pile • Kings: ${state.kingsShown}/4</span>` : '';
+  board.append(wrap, foot);
+}
+
+/* Boutique & Rules Modals */
+function isDeckUnlocked(id) { return profile.previewAllDecks || profile.unlockedDecks.includes(id); }
+function isTableUnlocked(id) { return profile.previewAllDecks || profile.unlockedTables.includes(id); }
+
+function renderRules() {
+  document.getElementById('rulesBody').innerHTML = VARIANT_RULES.map(v => `
+    <div class="rule-card">
+      <h3><span>${v.name}</span><span class="badge">${v.tag}</span></h3>
+      <p><strong>Goal:</strong> ${v.goal}</p>
+      <ul>${v.rules.map(r=>`<li>${r}</li>`).join('')}</ul>
+    </div>`).join('');
+}
+
+function renderBoutique() {
+  const pill = document.getElementById('btnPreviewToggle');
+  pill.textContent = profile.previewAllDecks ? 'Preview Mode: All Decks Unlocked' : 'Preview Mode: Off (Normal)';
+  pill.classList.toggle('off', !profile.previewAllDecks);
+  document.getElementById('modalStars').textContent = profile.stars;
+  const body = document.getElementById('boutiqueBody');
+
+  if (currentBoutiqueTab === 'decks') {
+    body.innerHTML = `<div class="grid-items">${DECKS.map(d => {
+      const unlocked = isDeckUnlocked(d.id), equipped = profile.activeDeck === d.id;
+      const samples = [{s:'H',r:1,lbl:'A'},{s:'S',r:11,lbl:'J'},{s:'D',r:12,lbl:'Q'},{s:'C',r:13,lbl:'K'}];
+      return `<div class="item-card ${equipped?'equipped':''}">
+        <h3><span>${d.name}</span><span class="badge">${d.badge}</span></h3>
+        <p>${d.desc}</p>
+        <div class="mini-strip">${samples.map(sc=>`<div class="mini-card"><span class="mini-lbl" style="color:${isRed(sc.s)?d.red:d.black}">${sc.lbl}</span>${renderCardFaceSVG(d,sc)}</div>`).join('')}<div class="mini-card">${renderCardBackSVG(d)}</div></div>
+        <div class="item-btns">${unlocked
+          ? `<button class="btn ${equipped?'primary':''}" onclick="equipDeck('${d.id}')">${equipped?'✓ Equipped':'Equip Deck'}</button><button class="btn" onclick="equipMatchingTable('${d.tableId}')">Match Table</button>`
+          : `<button class="btn boutique" onclick="buyDeck('${d.id}')">Unlock ★ ${d.cost}</button>`}</div>
+      </div>`;
+    }).join('')}</div>`;
+  } else if (currentBoutiqueTab === 'tables') {
+    body.innerHTML = `<div class="grid-items">${TABLES.map(t => {
+      const unlocked = isTableUnlocked(t.id), equipped = profile.activeTable === t.id;
+      const dk = DECKS.find(x=>x.id===t.deckId);
+      return `<div class="item-card ${equipped?'equipped':''}">
+        <h3><span>${t.name}</span><span class="badge">${dk?dk.name:'Table'}</span></h3>
+        <div class="table-swatch" style="background:${t.bg}"></div>
+        <div class="item-btns">${unlocked
+          ? `<button class="btn ${equipped?'primary':''}" onclick="equipTable('${t.id}')">${equipped?'✓ Equipped':'Equip Table'}</button>`
+          : `<button class="btn boutique" onclick="buyTable('${t.id}')">Unlock ★ ${t.cost}</button>`}</div>
+      </div>`;
+    }).join('')}</div>`;
+  } else {
+    body.innerHTML = CHALLENGES.map(c => {
+      const val = c.type==='variantWinsCount' ? profile.variantWins.length : c.type==='modeWin' ? (profile.variantWins.includes(c.mode)?1:0) : (profile[c.type]||0);
+      const pct = Math.min(100, Math.round((val/c.goal)*100));
+      const claimed = profile.claimedChallenges.includes(c.id), ready = val>=c.goal && !claimed;
+      return `<div class="challenge-row ${claimed?'done':''}">
+        <div><strong>${c.title}</strong> <span class="badge">★ ${c.reward}</span><div style="font-size:12px;color:#6b213e">${c.desc} (${Math.min(val,c.goal)}/${c.goal})</div><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div></div>
+        <div>${claimed?'<span class="badge">Claimed</span>':ready?`<button class="btn primary" onclick="claimChallenge('${c.id}')">Claim ★ ${c.reward}</button>`:'<span style="font-size:12px;color:#9d174d">In Progress</span>'}</div>
+      </div>`;
+    }).join('');
+  }
+}
+
+window.equipDeck = id => { profile.activeDeck=id; saveProfile(); render(); renderBoutique(); toast(`Equipped ${getDeck(id).name}`); };
+window.equipTable = id => { profile.activeTable=id; saveProfile(); render(); renderBoutique(); toast(`Table: ${getTable(id).name}`); };
+window.equipMatchingTable = tid => { profile.activeTable=tid; saveProfile(); render(); renderBoutique(); toast(`Matched: ${getTable(tid).name}`); };
+window.buyDeck = id => { const d=getDeck(id); if(profile.stars<d.cost) return toast('Not enough Stars!'); profile.stars-=d.cost; profile.unlockedDecks.push(id); profile.activeDeck=id; saveProfile(); render(); renderBoutique(); toast(`Unlocked ${d.name}!`); };
+window.buyTable = id => { const t=getTable(id); if(profile.stars<t.cost) return toast('Not enough Stars!'); profile.stars-=t.cost; profile.unlockedTables.push(id); profile.activeTable=id; saveProfile(); render(); renderBoutique(); toast(`Unlocked ${t.name}!`); };
+window.claimChallenge = id => { const c=CHALLENGES.find(x=>x.id===id); if(!c) return; profile.claimedChallenges.push(id); profile.stars+=c.reward; saveProfile(); render(); renderBoutique(); sfxWin(); toast(`Claimed ★ ${c.reward}!`); };
+
+/* Init */
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('modeSelect').addEventListener('change', e => {
+    profile.mode = e.target.value; saveProfile(); newGame();
+    toast(`Switched to ${e.target.options[e.target.selectedIndex].text}`);
+  });
+  document.getElementById('btnNew').addEventListener('click', newGame);
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnHint').addEventListener('click', () => toast('Tap a card to auto-move, or open Rules & Info for tips!'));
+  document.getElementById('btnDrawMode').addEventListener('click', () => { profile.drawMode=profile.drawMode===1?3:1; saveProfile(); newGame(); });
+  document.getElementById('btnSound').addEventListener('click', () => { profile.sound=!profile.sound; saveProfile(); render(); });
+  document.getElementById('btnRules').addEventListener('click', () => { renderRules(); document.getElementById('rulesModal').classList.add('open'); });
+  document.getElementById('btnCloseRules').addEventListener('click', () => document.getElementById('rulesModal').classList.remove('open'));
+  document.getElementById('btnBoutique').addEventListener('click', () => { renderBoutique(); document.getElementById('boutiqueModal').classList.add('open'); });
+  document.getElementById('btnCloseBoutique').addEventListener('click', () => document.getElementById('boutiqueModal').classList.remove('open'));
+  document.getElementById('btnPreviewToggle').addEventListener('click', () => { profile.previewAllDecks=!profile.previewAllDecks; saveProfile(); renderBoutique(); });
+  document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active'); currentBoutiqueTab = tab.dataset.tab; renderBoutique();
+  }));
+  document.getElementById('btnPlayAgain').addEventListener('click', () => { document.getElementById('winModal').classList.remove('open'); newGame(); });
+
+  // Three-way Save / Load handlers
+  const encodeSave = () => btoa(unescape(encodeURIComponent(JSON.stringify(profile))));
+  const applySaveObj = (obj) => {
+    if (!obj || typeof obj !== 'object') return toast('Invalid save data.');
+    profile = { ...defaultProfile, ...obj };
+    saveProfile();
+    render();
+    renderBoutique();
+    toast('Progress loaded! ✨');
+  };
+  document.getElementById('btnSaveLoad').addEventListener('click', () => {
+    document.getElementById('saveCodeBox').value = encodeSave();
+    if (profile.lastSaved) document.getElementById('autoSaveStatus').textContent = `Auto-saved to browser at ${profile.lastSaved}.`;
+    document.getElementById('saveModal').classList.add('open');
+  });
+  document.getElementById('btnCloseSave').addEventListener('click', () => document.getElementById('saveModal').classList.remove('open'));
+  document.getElementById('btnGenCode').addEventListener('click', () => {
+    document.getElementById('saveCodeBox').value = encodeSave();
+    toast('Save code refreshed!');
+  });
+  document.getElementById('btnCopyCode').addEventListener('click', () => {
+    const box = document.getElementById('saveCodeBox');
+    box.select();
+    navigator.clipboard?.writeText(box.value).then(() => toast('Save code copied!')).catch(() => { document.execCommand('copy'); toast('Save code copied!'); });
+  });
+  document.getElementById('btnLoadCode').addEventListener('click', () => {
+    try {
+      const raw = document.getElementById('saveCodeBox').value.trim();
+      const obj = JSON.parse(decodeURIComponent(escape(atob(raw))));
+      applySaveObj(obj);
+      document.getElementById('saveModal').classList.remove('open');
+    } catch { toast('Invalid save code — please double-check and try again.'); }
+  });
+  document.getElementById('btnExportFile').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(profile, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `kates-cozy-solitaire-save-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('Save file downloaded!');
+  });
+  document.getElementById('btnImportFile').addEventListener('click', () => document.getElementById('importFileInput').click());
+  document.getElementById('importFileInput').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        applySaveObj(JSON.parse(reader.result));
+        document.getElementById('saveModal').classList.remove('open');
+      } catch { toast('Could not read save file.'); }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+  newGame();
+});
+</script>
+</body>
+</html>
