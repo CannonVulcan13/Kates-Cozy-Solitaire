@@ -1,0 +1,29 @@
+{
+  "name": "Kate's Cozy Solitaire",
+  "short_name": "Cozy Solitaire",
+  "description": "A cozy, pastel-themed multi-variant solitaire game with 14 unlockable decks, matching tables, and badges.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffe4ee",
+  "theme_color": "#db2777",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
